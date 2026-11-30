@@ -47,13 +47,10 @@ from sd_server.const import PROTOCOL, REMOTE_HOST
 
 ALLOWED_CLIENT_PROCESSES = {"sd-main.exe", "sd-main", "python.exe"}
 
-# REMOTE_EXCHANGE_URL = "https://ralvie.minervaiotstaging.com/auth/login/"
-# REMOTE_EXCHANGE_URL = "http://10.100.34.56:8080/auth/exchange/"
-
 if CONFIG_SERVER == 1:
-    EMOTE_EXCHANGE_URL = f"{PROTOCOL}://{REMOTE_HOST}/api/v1/sundial/auth/validate-code"
+    REMOTE_EXCHANGE_URL = f"{PROTOCOL}://{REMOTE_HOST}/api/v1/sundial/auth/validate-code"
 else:
-    EMOTE_EXCHANGE_URL = "http://localhost:8080/auth/exchange/"
+    REMOTE_EXCHANGE_URL = "http://localhost:8080/auth/exchange/"
 
 def get_client_process(client_ip: str, client_port: int):
   """Find the process that owns the incoming local TCP connection."""
