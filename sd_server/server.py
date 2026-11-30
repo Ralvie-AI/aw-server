@@ -1,9 +1,6 @@
-import atexit
 from datetime import datetime, timedelta
-import json
 import logging
 import os
-from pathlib import Path
 import platform
 import re
 from typing import Dict, List, Optional
@@ -11,7 +8,6 @@ from typing import Dict, List, Optional
 from flask import Blueprint, Flask, current_app, send_from_directory
 import flask.json.provider
 from flask_cors import CORS
-from sd_core.dirs import get_data_dir
 import sd_datastore
 from sd_datastore import Datastore
 from werkzeug.serving import make_server
@@ -26,36 +22,6 @@ APP_FOLDER = os.path.dirname(os.path.abspath(__file__))
 STATIC_FOLDER = os.path.join(APP_FOLDER, "static")
 
 root = Blueprint("root", __name__, url_prefix="/")
-
-
-# ------------------------------------------------------------------
-# Runtime Port Discovery File
-# ------------------------------------------------------------------
-def _get_runtime_port_file() -> Path:
-    return Path(get_data_dir("sd-server")) / "server_runtime.json"
-
-
-def _remove_runtime_port() -> None:
-    port_file = _get_runtime_port_file()
-    try:
-        if port_file.exists():
-            data = json.loads(port_file.read_text(encoding="utf-8"))
-            if data.get("pid") == os.getpid():
-                port_file.unlink(missing_ok=True)
-    except Exception:
-        pass
-
-
-def _write_runtime_port(port: int) -> None:
-    port_file = _get_runtime_port_file()
-    port_file.parent.mkdir(parents=True, exist_ok=True)
-    tmp_file = port_file.with_suffix(".tmp")
-    tmp_file.write_text(
-        json.dumps({"port": port, "pid": os.getpid()}),
-        encoding="utf-8",
-    )
-    os.replace(tmp_file, port_file)  # Atomic replace prevents partial reads
-    atexit.register(_remove_runtime_port)
 
 
 # ------------------------------------------------------------------
@@ -217,9 +183,7 @@ def _start(
             request_handler=FlaskLogHandler,
         )
         assigned_port = server.socket.getsockname()[1]
-        app.config["PORT"] = assigned_port
-
-        _write_runtime_port(assigned_port)
+        app.config["PORT"] = assigned_port    
         logger.info("sd-server listening on http://%s:%d", host, assigned_port)
 
         server.serve_forever()
@@ -227,6 +191,5 @@ def _start(
         logger.exception("Failed to start sd-server: %s", exc)
         raise
     finally:
-        _remove_runtime_port()
         if server is not None:
             server.server_close()
