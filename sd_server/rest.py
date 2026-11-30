@@ -337,7 +337,17 @@ class AuthCallbackResource(Resource):
             reset_user()
             current_app.api.complete_browser_auth(body)
         except requests.HTTPError as exc:
-            code = exc.response.status_code if exc.response is not None else "unknown"
+            resp_obj = exc.response
+            code = resp_obj.status_code if resp_obj is not None else "unknown"
+            allowed = resp_obj.headers.get("Allow", "none") if resp_obj is not None else "unknown"
+            detail = resp_obj.text[:300] if resp_obj is not None else ""
+            logger.error(
+                "Token exchange failed: status=%s url=%s allowed=%s body=%s",
+                code,
+                REMOTE_EXCHANGE_URL,
+                allowed,
+                detail,
+            )
             msg = f"Remote server rejected sign-in (HTTP {code})."
             auth_store.mark_error(msg)
             return render_callback_html("Authentication Failed", msg, 502)
