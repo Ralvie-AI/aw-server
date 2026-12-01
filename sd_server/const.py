@@ -1,5 +1,6 @@
 import os
-from sd_core.const import DEVELOPMENT_MODE, STAGING, CONFIG_SERVER, PUBLIC_KEY, TMP_VERSION, CACHE_KEY, FORCE_VERBOSE, TMP_VERSION
+from sd_core.const import (DEVELOPMENT_MODE, STAGING, CONFIG_SERVER, PUBLIC_KEY, TMP_VERSION, 
+                           CACHE_KEY, FORCE_VERBOSE, TMP_VERSION, LOCAL_SERVER)
 
 PROTOCOL = "https"
 
@@ -23,7 +24,6 @@ SUCCESSFUL_SYNC_STATUS = "RCI0000" # store the events successful in server side
 REJECTED_SYNC_STATUS = "RCE0219" # server rejected these events
 SUCCESS_RESPONSE_CODE = '00000000'
 
-LOCAL_SERVER = 0
 if LOCAL_SERVER == 1:
     PROTOCOL = "http"
     # HOST = "localhost:3323"
