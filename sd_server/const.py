@@ -27,6 +27,7 @@ else:
 SUCCESSFUL_SYNC_STATUS = "RCI0000" # store the events successful in server side
 REJECTED_SYNC_STATUS = "RCE0219" # server rejected these events
 NO_USER_FOUND = "RCE0039" # User does not exist
+CODE_EXCHANGE_SUCCESS = "00000000"
 
 if CONFIG_SERVER == 1:
     import logging    

@@ -66,6 +66,7 @@ from sd_server.const import (
     NO_USER_FOUND, 
     PROTOCOL, 
     REMOTE_HOST,
+    CODE_EXCHANGE_SUCCESS,
     )
 from sd_server.encrypt_image_aes_gcm import encrypt_image_to_json_gcm
 from sd_core.server_discovery import get_active_server_url
@@ -802,7 +803,8 @@ class ServerAPI:
         Validate the RCI0000 exchange payload, encrypt & store SD_KEYS in the
         system keyring, initialize the database, and wake background sync queues.
         """
-        if not isinstance(response_body, dict) or response_body.get("code") != SUCCESSFUL_SYNC_STATUS:
+        logger.info(f"complete_browser_auth => {response_body}")
+        if not isinstance(response_body, dict) or response_body.get("code") != CODE_EXCHANGE_SUCCESS:
             code = response_body.get("code", "UNKNOWN") if isinstance(response_body, dict) else "INVALID"
             msg = response_body.get("message", "Unexpected response") if isinstance(response_body, dict) else "Invalid payload"
             raise ValueError(f"Authentication rejected ({code}): {msg}")
