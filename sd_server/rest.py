@@ -35,7 +35,7 @@ from .api import ServerAPI
 from .exceptions import BadRequest, Unauthorized
 from sd_main.manager import Manager
 from sd_server.utils import get_uuid_address
-from sd_server.const import PROTOCOL, HOST
+from sd_server.const import PROTOCOL, HOST, LOCAL_SERVER
 
 from sd_server.auth_session import (
     auth_store,
@@ -545,8 +545,7 @@ class RalvieLoginResource(Resource):
 
 @api.route("/0/auth/start", doc=False)
 class AuthStartResource(Resource):
-    def get(self):
-
+    def post(self):
         _verify_local_caller()
         redirect_uri = f"{request.host_url.rstrip('/')}/api/0/auth/callback"
         return auth_store.start(redirect_uri), 200
@@ -574,7 +573,6 @@ class AuthCallbackResource(Resource):
             return render_callback_html("Authentication Failed", msg, 400)
 
         sundial_uuid = get_uuid_address(server_code)
-        print()
         try:
             with requests.Session() as session:
                 session.trust_env = False
@@ -596,7 +594,17 @@ class AuthCallbackResource(Resource):
             reset_user()
             current_app.api.complete_browser_auth(body)
         except requests.HTTPError as exc:
-            code = exc.response.status_code if exc.response is not None else "unknown"
+            resp_obj = exc.response
+            code = resp_obj.status_code if resp_obj is not None else "unknown"
+            allowed = resp_obj.headers.get("Allow", "none") if resp_obj is not None else "unknown"
+            detail = resp_obj.text[:300] if resp_obj is not None else ""
+            logger.error(
+                "Token exchange failed: status=%s url=%s allowed=%s body=%s",
+                code,
+                REMOTE_EXCHANGE_URL,
+                allowed,
+                detail,
+            )
             msg = f"Remote server rejected sign-in (HTTP {code})."
             auth_store.mark_error(msg)
             return render_callback_html("Authentication Failed", msg, 502)
