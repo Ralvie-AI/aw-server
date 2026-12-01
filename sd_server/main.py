@@ -83,7 +83,7 @@ def parse_settings():
         "--host", dest="host", help="Which host address to bind the server to"
     )
     parser.add_argument(
-        "--port", dest="port", type=int, help="Which port to run the server on"
+        "--port", dest="port", type=int, help="Which port to run the server on", default=0,
     )
     parser.add_argument(
         "--storage",

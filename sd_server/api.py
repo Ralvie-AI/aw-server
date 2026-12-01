@@ -49,9 +49,11 @@ from sd_core.log import setup_logging
 from .__about__ import __version__
 from .exceptions import NotFound
 
-from sd_core.const import HOST_TO_UPLOAD_SHOT_GET, MAX_RETRIES, DELAY_SECONDS, BASE_URL
+from sd_core.const import HOST_TO_UPLOAD_SHOT_GET, MAX_RETRIES, DELAY_SECONDS
 from sd_main.sd_desktop.monitor import start_exe_with_command
 from sd_pixel_engine_event.const import EVENT_SCREENSHOT_FOLDER_USER
+from sd_core.server_discovery import get_active_server_url
+
 
 os.environ.pop('HTTP_PROXY', None)
 os.environ.pop('HTTPS_PROXY', None)
@@ -870,8 +872,8 @@ class ServerAPI:
         Validate the RCI0000 exchange payload, encrypt & store SD_KEYS in the
         system keyring, initialize the database, and wake background sync queues.
         """
-        # if not isinstance(response_body, dict) or response_body.get("code") != SUCCESS_RESPONSE_CODE:
-        if not isinstance(response_body, dict) or response_body.get("code") != SUCCESSFUL_SYNC_STATUS:
+        if not isinstance(response_body, dict) or response_body.get("code") != SUCCESS_RESPONSE_CODE:
+        # if not isinstance(response_body, dict) or response_body.get("code") != SUCCESSFUL_SYNC_STATUS:
             code = response_body.get("code", "UNKNOWN") if isinstance(response_body, dict) else "INVALID"
             msg = response_body.get("message", "Unexpected response") if isinstance(response_body, dict) else "Invalid payload"
             raise ValueError(f"Authentication rejected ({code}): {msg}")
@@ -921,7 +923,6 @@ class ServerAPI:
 
         if not self.init_db():
             raise RuntimeError("Failed to initialize database after authentication.")
-
         # Immediately mark background queues ready without waiting for reconnect sleep
         # run
         if self.ralvie_server_queue is not None:
@@ -1572,7 +1573,9 @@ class ServerAPI:
 
         if STAGING == 1:
             logger.info(f'ocr save image payload: {payload}')
-        response = requests.post(f"{BASE_URL}ocr_event/", json=payload)
+
+        base_url = get_active_server_url()
+        response = requests.post(f"{base_url}/ocr_event/", json=payload)
         response.raise_for_status()
 
     def is_ocr_text_enable(self) -> bool | None:

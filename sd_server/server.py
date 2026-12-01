@@ -1,27 +1,23 @@
 import logging
 import os
 from datetime import datetime, timedelta
-from typing import Dict, List
-import webbrowser
+from typing import Dict, List, Optional
+import re
 import sd_datastore
 import flask.json.provider
-import json
 from sd_datastore import Datastore
 from flask import (
     Blueprint,
     Flask,
     current_app,
     send_from_directory,
-    jsonify,
-    request
 )
 from flask_cors import CORS
+from werkzeug.serving import make_server
 
 from . import ocr_event_extraction, rest, screen_shot
 from .api import ServerAPI
-from .custom_static import get_custom_static_blueprint
 from .log import FlaskLogHandler
-from playhouse.shortcuts import model_to_dict
 
 logger = logging.getLogger(__name__)
 
@@ -36,11 +32,11 @@ class AWFlask(Flask):
         host: str,
         testing: bool,
         storage_method=None,
-        cors_origins=[],
-        custom_static=dict(),
+        cors_origins: Optional[List[str]] = None,
+        custom_static: Optional[Dict[str, str]] = None,
         static_folder=static_folder,
-        static_url_path="",
-    ):
+        static_url_path: str = "",
+    ) -> None:
         """
          Initialize server and register blueprints. This is called by : meth : ` Flask. __init__ ` but can be called multiple times to re - initialize the server at the same time
 
@@ -57,26 +53,29 @@ class AWFlask(Flask):
         # only prettyprint JSON if testing (due to perf)
         self.json_provider_class.compact = not testing
 
-        # Initialize Flask
-        Flask.__init__(
-            self,
+        super().__init__(
             name,
             static_folder=static_folder,
             static_url_path=static_url_path,
         )
-        self.config["HOST"] = host  # needed for host-header check
+
+        self.config["HOST"] = host
+        self.config["PORT"] = None
+
         with self.app_context():
-            _config_cors(cors_origins, testing)
+            _config_cors(list(cors_origins or []), testing)
 
         # Initialize datastore and API
         # Get the storage method for the datastore.
         if storage_method is None:
             storage_method = sd_datastore.get_storage_methods()["memory"]
+
         db = Datastore(storage_method, testing=testing)
         self.api = ServerAPI(db=db, testing=testing)
         self.api.ralvie_server_queue.start()
         self.api.screen_shot_queue.start()
         # self.api.status_queue.start()
+
         self.register_blueprint(root)
         self.register_blueprint(rest.blueprint)
         self.register_blueprint(screen_shot.blueprint)
@@ -150,6 +149,9 @@ def static_js(path):
     """
     return send_from_directory(static_folder + "/js", path)
 
+@root.route("/favicon.ico")
+def favicon():
+    return "", 204
 
 def _config_cors(cors_origins: List[str], testing: bool):
     """
@@ -162,20 +164,25 @@ def _config_cors(cors_origins: List[str], testing: bool):
     if cors_origins:
         logger.warning(
             "Running with additional allowed CORS origins specified through config "
-            "or CLI argument (could be a security risk): {}".format(cors_origins)
+            "or CLI argument (could be a security risk): %s",
+            cors_origins,
         )
 
-    # Use this method to add CORS origins to the CORS_origins list.
+    allowed_origins: list = list(cors_origins)
+
+    # Allow loopback origins on any dynamic ephemeral port (e.g., QWebEngineView / local UI)
+    allowed_origins.extend(
+        [
+            re.compile(r"^http://127\.0\.0\.1(:\d+)?$"),
+            re.compile(r"^http://localhost(:\d+)?$"),
+            "moz-extension://*",
+        ]
+    )
+
     if testing:
-        # Used for development of sd-webui
-        cors_origins.append("http://127.0.0.1:27180/*")
+        allowed_origins.append("http://127.0.0.1:27180/*")
 
-    # TODO: This could probably be more specific
-    #       See https://github.com/ActivityWatch/sd-server/pull/43#issuecomment-386888769
-    cors_origins.append("moz-extension://*")
-
-    # See: https://flask-cors.readthedocs.org/en/latest/
-    CORS(current_app, resources={r"/api/*": {"origins": cors_origins}})
+    CORS(current_app, resources={r"/api/*": {"origins": allowed_origins}})
 
 
 # Only to be called from sd_server.main function!
@@ -184,8 +191,8 @@ def _start(
     host: str,
     port: int,
     testing: bool = False,
-    cors_origins: List[str] = [],
-    custom_static: Dict[str, str] = dict(),
+    cors_origins: Optional[List[str]] = None,
+    custom_static: Optional[Dict[str, str]] = None,
 ):
     """
      Start the Flask application. This is a wrapper around AWFlask to allow us to run in a subprocess
@@ -205,15 +212,26 @@ def _start(
         custom_static=custom_static,
     )
 
+    app.debug = testing
+
+    server = None
     try:
-        app.run(
-            debug=testing,
+        # When port=0, the OS binds a free ephemeral port immediately
+        server = make_server(
             host=host,
             port=port,
-            request_handler=FlaskLogHandler,
-            use_reloader=False,
+            app=app,
             threaded=True,
+            request_handler=FlaskLogHandler,
         )
-    except OSError as e:
-        logger.exception(e)
-        raise e
+        assigned_port = server.socket.getsockname()[1]
+        app.config["PORT"] = assigned_port    
+        logger.info("sd-server listening on http://%s:%d", host, assigned_port)
+
+        server.serve_forever()
+    except OSError as exc:
+        logger.exception("Failed to start sd-server: %s", exc)
+        raise
+    finally:
+        if server is not None:
+            server.server_close()
