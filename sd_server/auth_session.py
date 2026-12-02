@@ -29,17 +29,34 @@ _CALLBACK_HTML = """<!doctype html>
       <h2>{{ title }}</h2>
       <p>{{ message }}</p>
     </div>
-    {% if success %}
-    <script>setTimeout(() => window.close(), 1500);</script>
+
+    {% if success and redirect_url %}
+    <script>
+      const redirectUrl = {{ redirect_url | tojson }};
+      setTimeout(() => window.location.replace(redirectUrl), 1500);
+    </script>
+    {% elif success %}
+    <script>
+      setTimeout(() => window.close(), 1500);
+    </script>
     {% endif %}
   </body>
 </html>"""
 
 
-
-def render_callback_html(title: str, message: str, status_code: int, success: bool = False):
+def render_callback_html(
+    title: str,
+    message: str,
+    status_code: int,
+    success: bool = False,
+    redirect_url: str = None,
+):
     html = render_template_string(
-        _CALLBACK_HTML, title=title, message=message, success=success
+        _CALLBACK_HTML,
+        title=title,
+        message=message,
+        success=success,
+        redirect_url=redirect_url,
     )
     resp = make_response(html, status_code)
     resp.headers["Content-Type"] = "text/html; charset=utf-8"

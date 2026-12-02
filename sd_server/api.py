@@ -803,7 +803,6 @@ class ServerAPI:
         Validate the RCI0000 exchange payload, encrypt & store SD_KEYS in the
         system keyring, initialize the database, and wake background sync queues.
         """
-        logger.info(f"complete_browser_auth => {response_body}")
         if not isinstance(response_body, dict) or response_body.get("code") != CODE_EXCHANGE_SUCCESS:
             code = response_body.get("code", "UNKNOWN") if isinstance(response_body, dict) else "INVALID"
             msg = response_body.get("message", "Unexpected response") if isinstance(response_body, dict) else "Invalid payload"

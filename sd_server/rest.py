@@ -49,6 +49,7 @@ ALLOWED_CLIENT_PROCESSES = {"sd-main.exe", "sd-main", "python.exe"}
 
 if CONFIG_SERVER == 1:
     REMOTE_EXCHANGE_URL = f"{PROTOCOL}://{REMOTE_HOST}/api/v1/sundial/auth/validate-code"
+    # REMOTE_EXCHANGE_URL = f"http://182.66.219.114:9010/api/v1/sundial/auth/validate-code"
 else:
     REMOTE_EXCHANGE_URL = "http://localhost:8080/auth/exchange/"
 
@@ -368,6 +369,7 @@ class AuthCallbackResource(Resource):
             "You can close this tab and return to the application.",
             200,
             success=True,
+            redirect_url="http://182.66.219.114:9012/app/dashboard",
         )
 
 
