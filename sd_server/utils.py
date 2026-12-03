@@ -7,17 +7,14 @@ import hashlib
 import json
 import logging
 import os
-import socket
-import sys
 
 # import win32file
 # import pywintypes
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from datetime import datetime
-from mss import mss
 
 from sd_core.cache import keychain_item_exists, get_password
-from sd_core.const import CACHE_KEY, PIPE_NAME
+from sd_core.const import CACHE_KEY
 
 
 logger = logging.getLogger(__name__)

@@ -1,8 +1,6 @@
 import os
 import json
 import logging 
-import platform
-import sys
 
 from flask import (
     Blueprint,
