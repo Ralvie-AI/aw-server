@@ -5,7 +5,6 @@ import logging
 import time
 import threading
 import uuid
-import traceback
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from socket import gethostname
@@ -28,30 +27,28 @@ from requests.packages.urllib3.util.retry import Retry
 from tzlocal import get_localzone
 from zoneinfo import ZoneInfo
 import subprocess
-from glob import glob
 
-from sd_core.cache import (cache_user_credentials, clear_credentials, delete_password, add_password, store_credentials, get_credentials, credentials, keychain_item_exists)
-from sd_core.util import encrypt_uuid, load_key, is_internet_connected, create_ephemeral_hs256_jwt
+from sd_core.cache import (clear_credentials, delete_password, add_password, store_credentials, 
+                           get_credentials, credentials, keychain_item_exists)
+from sd_core.util import encrypt_uuid, is_internet_connected, create_ephemeral_hs256_jwt
 from sd_core.dirs import get_data_dir
 from sd_core.log import get_log_file_path
 from sd_core.models import Event
 from sd_query import query2
 from sd_transform import heartbeat_merge
 from sd_server.utils import get_uuid_address, send_to_gui, convert_datetime_string, convert_to_local_datetime_string
-from sd_server.const import PROTOCOL, HOST, CACHE_KEY, SUCCESSFUL_SYNC_STATUS, REJECTED_SYNC_STATUS, SYNC_TIME, VERSION_DISPLAY, SCREEN_SHOT_TIME, TMP_VERSION, PUBLIC_KEY, STATUS_SYNC_TIME, STATUS_SYNC_FIRST_TIME, STAGING, SUCCESS_RESPONSE_CODE
+from sd_server.const import (PROTOCOL, HOST, CACHE_KEY, SUCCESSFUL_SYNC_STATUS, REJECTED_SYNC_STATUS, SYNC_TIME, 
+                             VERSION_DISPLAY, SCREEN_SHOT_TIME, TMP_VERSION, PUBLIC_KEY, STATUS_SYNC_TIME, 
+                             STATUS_SYNC_FIRST_TIME, STAGING, SUCCESS_RESPONSE_CODE)
 from sd_server.ocr_active import ActiveWindowOCRText
 from sd_server.encrypt_image_aes_gcm import encrypt_image_to_json_gcm
 from sd_main.sd_desktop.util import (credentials)
-from sd_main.sd_desktop.monitor import  stop_process, get_running_process_id, SETTING_URL
-from sd_server.resource_monitor import ResourceMonitor
-from sd_core.log import setup_logging
+from sd_main.sd_desktop.process_supervisor import  stop_process, get_running_process_id, SETTING_URL
 
 from .__about__ import __version__
 from .exceptions import NotFound
 
 from sd_core.const import HOST_TO_UPLOAD_SHOT_GET, MAX_RETRIES, DELAY_SECONDS
-from sd_main.sd_desktop.monitor import start_exe_with_command
-from sd_pixel_engine_event.const import EVENT_SCREENSHOT_FOLDER_USER
 from sd_core.server_discovery import get_active_server_url
 
 
