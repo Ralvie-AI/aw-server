@@ -28,14 +28,14 @@ from sd_core.launch_start import delete_launch_app, launch_app, set_autostart_re
 from sd_core.util import authenticate, is_internet_connected, reset_user
 from sd_core import schema, db_cache
 from sd_core.models import Event
-from sd_core.cache import (credentials, clear_all_credentials)
+from sd_core.cache import (credentials, clear_all_credentials, delete_password,)
 from sd_query.exceptions import QueryException
 from . import logger
 from .api import ServerAPI
 from .exceptions import BadRequest, Unauthorized
 from sd_main.manager import Manager
 from sd_server.utils import get_uuid_address
-from sd_server.const import PROTOCOL, HOST, LOCAL_SERVER
+from sd_server.const import PROTOCOL, HOST, CACHE_KEY
 
 from sd_server.auth_session import (
     auth_store,
@@ -44,7 +44,7 @@ from sd_server.auth_session import (
 application_cache_key = "application_cache"
 manager = Manager()
 
-ALLOWED_CLIENT_PROCESSES = {"sd-main.exe", "sd-main", "python3.1"}
+ALLOWED_CLIENT_PROCESSES = {"sd-main", "python3.1"}
 
 REMOTE_EXCHANGE_URL = f"{PROTOCOL}://{HOST}/api/v1/sundial/auth/validate-code"
 # REMOTE_EXCHANGE_URL = "http://127.0.0.1:5000/auth/validate-code/"
@@ -1704,14 +1704,14 @@ class ClearServerCache(Resource):
             abort(403, "Could not resolve origin process.")
 
         for proc_name in proc:
-
             if proc_name.lower() not in [p.lower() for p in ALLOWED_CLIENT_PROCESSES]:
                 logger.info(f"Unauthorized caller: {proc_name.lower()}")
                 abort(403, f"Unauthorized caller: {proc_name.lower()}")
 
-            # Process verified
-            logger.info("Clearing all credentials from cache.")
+        cached_creds = credentials()
+        if cached_creds:
             clear_all_credentials()
-
-            # Return raw dict and HTTP status code directly:
-            return {"status": "revoked", "origin": proc_name}, 200
+            delete_password(CACHE_KEY)
+            
+        # Return raw dict and HTTP status code directly:
+        return {"status": "revoked", "origin": proc}, 200
