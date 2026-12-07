@@ -68,7 +68,7 @@ exe = EXE(
    contents_directory=".",
    debug=False,
    strip=False,
-   upx=True,
+   upx=False,
    console=True,
    upx_exclude=[
       '_uuid.pyd',
@@ -84,6 +84,6 @@ coll = COLLECT(
    a.zipfiles,
    a.datas,
    strip=False,
-   upx=True,
+   upx=False,
    name='sd-server'
 )
