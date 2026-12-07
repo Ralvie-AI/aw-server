@@ -10,6 +10,7 @@ from flask import (
     render_template_string,
 )
 
+# session timeout 3 minutes
 AUTH_SESSION_TTL_S = 180
 
 _CALLBACK_HTML = """<!doctype html>
@@ -19,15 +20,23 @@ _CALLBACK_HTML = """<!doctype html>
     <title>{{ title }}</title>
     <style>
       body { font-family: system-ui, -apple-system, sans-serif; text-align: center; padding-top: 14vh; color: #1f2328; }
-      .card { display: inline-block; padding: 2rem 2.5rem; border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.08); }
+      .card { display: inline-block; max-width: 420px; padding: 2rem 2.5rem; border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.08); }
       h2 { margin: 0 0 0.5rem; color: {{ '#1D0B77' if success else '#d93025' }}; }
-      p { margin: 0; color: #57606a; }
+      p { margin: 0; color: #57606a; line-height: 1.5; }
+      .btn { margin-top: 1.25rem; padding: 0.55rem 1.25rem; font-size: 0.9rem; font-weight: 500; color: #fff; background: #1f2328; border: none; border-radius: 6px; cursor: pointer; }
+      .btn:hover { background: #32383f; }
+      .fallback { display: none; margin-top: 0.85rem; font-size: 0.85rem; color: #6e7781; }
     </style>
   </head>
   <body>
     <div class="card">
       <h2>{{ title }}</h2>
       <p>{{ message }}</p>
+
+      {% if not success %}
+      <button type="button" class="btn" id="close-btn">Close Tab</button>
+      <p class="fallback" id="close-fallback">Browser prevented automatic closing. You can safely close this tab manually.</p>
+      {% endif %}
     </div>
 
     {% if success and redirect_url %}
@@ -38,6 +47,16 @@ _CALLBACK_HTML = """<!doctype html>
     {% elif success %}
     <script>
       setTimeout(() => window.close(), 1500);
+    </script>
+    {% else %}
+    <script>
+      document.getElementById('close-btn').addEventListener('click', () => {
+        window.close();
+        // If the tab didn't close within 150ms, reveal the fallback instruction
+        setTimeout(() => {
+          document.getElementById('close-fallback').style.display = 'block';
+        }, 150);
+      });
     </script>
     {% endif %}
   </body>
