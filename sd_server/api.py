@@ -1500,7 +1500,9 @@ class ServerAPI:
 
         return heartbeat
 
+    ### ========= event ocr zone ========= ###   
     def _ocr_save_image(self, event: Event, event_time: datetime):
+        """ Finds images for database storage and future OCR event processing. """
 
         # Check event time duration
         if event.duration.seconds < 30:
@@ -1603,7 +1605,122 @@ class ServerAPI:
         else:
             return ocr_status
 
+    def _ocr_event_extraction(self):
+        """ Retrieves images for OCR processing. """
+        # get total ocr event
+        ocr_waiting_to_sync = self.db.get_screenshot_record_count(1)
 
+        # get all screenshot record [ocr event]
+        ocr_record = self.db.get_screenshot_record(1)
+
+        # check if have no ocr event
+        if ocr_waiting_to_sync == 0:
+            return
+
+        # get event id AND image path in screenshot record at LIST
+        event_id_list = []
+        for record in ocr_record:
+            if record.ocr_text is None:
+                if Path(record.file_path).exists():
+                    event_id_list.append(str(record.event_id))
+                else: #if file is missing
+                    record.delete_instance()
+            else: #if this record is already doing ocr
+                pass
+        image_path_list = [record.file_path for record in ocr_record if (record.ocr_text is None) and (Path(record.file_path).exists())]
+
+        if event_id_list:
+
+            # check if sd-ocr-event is running
+            pid = get_running_process_id('sd-ocr-event')
+
+            # if sd-ocr-event is running just close it
+            if pid:
+                stop_process(pid)
+
+            # cmd 
+            command_list = [
+                "/Applications/Sundial.app/Contents/MacOS/sd-ocr-event",
+                "--server_url", "",
+                "--event_id", *event_id_list,
+                "--image_path", *image_path_list,
+            ]
+
+            logger.debug(command_list)
+            #start_exe_with_command('sd-ocr-event', command_list)
+            subprocess.run(command_list, check=True) # need to finish doing ocr before go next
+
+            for image in image_path_list:
+                os.remove(image)
+
+    def _get_all_ocr_texts(self, ocr_extraction: list) -> Dict:
+
+        """Retrieve OCR text from database"""
+
+        from collections import defaultdict
+
+        ocr_data = {}
+        ocr_data = defaultdict(str)
+
+        for record in ocr_extraction:
+
+            query_result = self.db.get_event_by_id(record.event_id)
+            if query_result.server_sync_status != 0:
+                record.delete_instance()
+                logger.debug(f"[DEL] event id {record.event_id}'s server sync status is {query_result.server_sync_status}")
+
+            if record.is_ocr_text_enabled:
+
+                try:
+                    ocr_text_json = json.loads(record.ocr_text)
+
+                    data = "\\n".join(
+                            item['text']
+                            for item in ocr_text_json.get("data")
+                            if len(item['text']) > 1
+                        )
+                    ocr_data[record.event_id] += data 
+                except Exception as e:
+                    logger.error(f"OCR JSON parse failed: {e}")
+                    ocr_data[record.event_id] = "text not found"
+
+        return dict(ocr_data)
+
+    def _mapping_event_ocr(self, events: List[Event]) -> list[Event]:
+        """ Matches OCR text with events using the shared Event ID."""
+        #get all rows in screenshotmodel where is_event_screenshot = 1
+        ocr_extraction = self.db.get_screenshot_record(1)
+
+        #append all event id 
+        event_sync_id = [event["event_id"] for event in events]
+        event_ids = [record.event_id for record in ocr_extraction if record.event_id in event_sync_id]
+
+        matched_event = []
+
+        logger.debug(f"ocr text Event id: {event_ids}")
+        logger.debug(f'need to sync {event_sync_id}')
+
+        #get all ocr data
+        waiting_mapping_ocr = [record for record in ocr_extraction if record.event_id in event_sync_id]
+        ocr_datas = self._get_all_ocr_texts(waiting_mapping_ocr)
+        logger.debug(f'ocr_datas=> {ocr_datas}')
+
+        for event in events: #event from get_non_sync_event
+            event_id = event["id"]
+            if event_id in event_ids: 
+                # All records in screenshotmodel ocrStatus = True because isOcrTextEnabled is True.
+                ocr_data = ocr_datas[event_id]
+
+                event['ocrText'] = {"text": ocr_data}
+                event['ocrStatus'] = True
+
+            else:
+                # No screenshot is saved for OCR because isOcrTextEnabled is False
+                event['ocrText'] = { "text": "No text" }
+                event['ocrStatus'] = False
+            matched_event.append(event)
+        return matched_event
+    
     def query2(self, name, query, timeperiods, cache):
         """
          Queries the database for data. This is the second part of the : meth : ` ~oldman. query ` method.
@@ -1689,121 +1806,6 @@ class ServerAPI:
             logger.error(f"Error parsing events: {e}")
             return {"status": "error", "message": str(e)}
 
-    def _ocr_event_extraction(self):
-
-        # get total ocr event
-        ocr_waiting_to_sync = self.db.get_screenshot_record_count(1)
-
-        # get all screenshot record [ocr event]
-        ocr_record = self.db.get_screenshot_record(1)
-
-        # check if have no ocr event
-        if ocr_waiting_to_sync == 0:
-            return
-
-        # get event id AND image path in screenshot record at LIST
-        event_id_list = []
-        for record in ocr_record:
-            if record.ocr_text is None:
-                if Path(record.file_path).exists():
-                    event_id_list.append(str(record.event_id))
-                else: #if file is missing
-                    record.delete_instance()
-            else: #if this record is already doing ocr
-                pass
-        image_path_list = [record.file_path for record in ocr_record if (record.ocr_text is None) and (Path(record.file_path).exists())]
-
-        if event_id_list:
-
-            # check if sd-ocr-event is running
-            pid = get_running_process_id('sd-ocr-event')
-
-            # if sd-ocr-event is running just close it
-            if pid:
-                stop_process(pid)
-
-            # cmd 
-            command_list = [
-                "/Applications/Sundial.app/Contents/MacOS/sd-ocr-event",
-                "--server_url", "",
-                "--event_id", *event_id_list,
-                "--image_path", *image_path_list,
-            ]
-
-            logger.debug(command_list)
-            #start_exe_with_command('sd-ocr-event', command_list)
-            subprocess.run(command_list, check=True) # need to finish doing ocr before go next
-
-            for image in image_path_list:
-                os.remove(image)
-
-    def _get_all_ocr_texts(self, ocr_extraction: list) -> Dict:
-
-        """Retrieve OCR text from database"""
-
-        from collections import defaultdict
-
-        ocr_data = {}
-        ocr_data = defaultdict(str)
-
-        for record in ocr_extraction:
-
-            query_result = self.db.get_event_by_id(record.event_id)
-            if query_result.server_sync_status != 0:
-                record.delete_instance()
-                logger.debug(f"[DEL] event id {record.event_id}'s server sync status is {query_result.server_sync_status}")
-
-            if record.is_ocr_text_enabled:
-
-                try:
-                    ocr_text_json = json.loads(record.ocr_text)
-
-                    data = "\\n".join(
-                            item['text']
-                            for item in ocr_text_json.get("data")
-                            if len(item['text']) > 1
-                        )
-                    ocr_data[record.event_id] += data 
-                except Exception as e:
-                    logger.error(f"OCR JSON parse failed: {e}")
-                    ocr_data[record.event_id] = "text not found"
-
-        return dict(ocr_data)
-
-    def _mapping_event_ocr(self, events: List[Event]) -> list[Event]:
-
-        #get all rows in screenshotmodel where is_event_screenshot = 1
-        ocr_extraction = self.db.get_screenshot_record(1)
-
-        #append all event id 
-        event_sync_id = [event["event_id"] for event in events]
-        event_ids = [record.event_id for record in ocr_extraction if record.event_id in event_sync_id]
-
-        matched_event = []
-
-        logger.debug(f"ocr text Event id: {event_ids}")
-        logger.debug(f'need to sync {event_sync_id}')
-
-        #get all ocr data
-        waiting_mapping_ocr = [record for record in ocr_extraction if record.event_id in event_sync_id]
-        ocr_datas = self._get_all_ocr_texts(waiting_mapping_ocr)
-        logger.debug(f'ocr_datas=> {ocr_datas}')
-
-        for event in events: #event from get_non_sync_event
-            event_id = event["id"]
-            if event_id in event_ids: 
-                # All records in screenshotmodel ocrStatus = True because isOcrTextEnabled is True.
-                ocr_data = ocr_datas[event_id]
-
-                event['ocrText'] = {"text": ocr_data}
-                event['ocrStatus'] = True
-
-            else:
-                # No screenshot is saved for OCR because isOcrTextEnabled is False
-                event['ocrText'] = { "text": "No text" }
-                event['ocrStatus'] = False
-            matched_event.append(event)
-        return matched_event
     
     def get_most_used_apps(
         self,
