@@ -10,6 +10,8 @@ from flask import (
     render_template_string,
 )
 
+from sd_main.sd_desktop.signin import HOME_URL
+
 AUTH_SESSION_TTL_S = 180
 
 class _AuthSessionStore:
@@ -109,7 +111,9 @@ _CALLBACK_HTML = """<!doctype html>
       <p>{{ message }}</p>
     </div>
     {% if success %}
-    <script>setTimeout(() => window.close(), 1500);</script>
+    <script>setTimeout(() => {
+    window.location.href = "{{ callback_url }}";
+    }, 1500);</script>
     {% endif %}
   </body>
 </html>"""
@@ -117,7 +121,7 @@ _CALLBACK_HTML = """<!doctype html>
 
 def render_callback_html(title: str, message: str, status_code: int, success: bool = False):
     html = render_template_string(
-        _CALLBACK_HTML, title=title, message=message, success=success
+        _CALLBACK_HTML, title=title, message=message, success=success, callback_url=HOME_URL,
     )
     resp = make_response(html, status_code)
     resp.headers["Content-Type"] = "text/html; charset=utf-8"
