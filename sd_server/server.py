@@ -1,17 +1,21 @@
+import json
 from datetime import datetime, timedelta
 import logging
 import os
 import platform
 import re
+import tempfile
+from pathlib import Path
 from typing import Dict, List, Optional
 
 from flask import Blueprint, Flask, current_app, send_from_directory
 import flask.json.provider
 from flask_cors import CORS
-import sd_datastore
-from sd_datastore import Datastore
 from werkzeug.serving import make_server
 
+import sd_datastore
+from sd_datastore import Datastore
+from sd_core.const import DEVELOPMENT_MODE
 from . import rest, screen_shot
 from .api import ServerAPI
 from .log import FlaskLogHandler
@@ -23,6 +27,8 @@ STATIC_FOLDER = os.path.join(APP_FOLDER, "static")
 
 root = Blueprint("root", __name__, url_prefix="/")
 
+
+PORT_FILE = Path(tempfile.gettempdir()) / "sd-server.port.json"
 
 # ------------------------------------------------------------------
 # Keyring Integrity Check (Windows)
@@ -183,7 +189,17 @@ def _start(
             request_handler=FlaskLogHandler,
         )
         assigned_port = server.socket.getsockname()[1]
-        app.config["PORT"] = assigned_port    
+        app.config["PORT"] = assigned_port
+
+        if DEVELOPMENT_MODE == 1:
+            # Write port metadata atomically for local dev discovery
+            PORT_FILE.write_text(json.dumps({
+                "pid": os.getpid(),
+                "host": host,
+                "port": assigned_port,
+                "url": f"http://{host}:{assigned_port}",
+            }))
+
         logger.info("sd-server listening on http://%s:%d", host, assigned_port)
 
         server.serve_forever()
