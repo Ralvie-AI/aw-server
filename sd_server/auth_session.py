@@ -109,6 +109,9 @@ _CALLBACK_HTML = """<!doctype html>
     <div class="card">
       <h2>{{ title }}</h2>
       <p>{{ message }}</p>
+      {% if not success %}
+      <button onclick="window.close()" style="margin-top: 20px;">Close This Tab</button>
+      {% endif %}
     </div>
     {% if success %}
     <script>setTimeout(() => {
