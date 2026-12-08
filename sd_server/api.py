@@ -659,11 +659,9 @@ class ServerAPI:
                              logger.info(f"is_failed_event 3 => {failed_event_ids}")
 
                         logger.info(f"is_failed_event 4 => {failed_event_ids}")
-                        
-                        threading.Thread(target=stop_process_by_exe, args=("sd-server.exe",)).start()
-
                         logger.info(f"Events {event_ids}")
                         logger.info(f"response_data {response_data}")
+                        logger.info("To logout automatically from syncing events.")
                         send_to_gui("fail")
                         return {"status": "Server rejected these events"}
                     elif response_data.get("code") == NO_USER_FOUND:
