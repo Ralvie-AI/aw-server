@@ -587,8 +587,16 @@ class ServerAPI:
                         data["ocrStatus"] = False
                         data["ocrText"] = { "text": "No text" }
                         data["clientTimeZone"] = local_zone
-                        data["sundial_version"] = RELEASE_VERSION       
+                        data["sundial_version"] = RELEASE_VERSION
 
+                
+                for data in ocr_event_results:
+                    if os.path.isfile(data.file_path):
+                        try:
+                            os.remove(data.file_path)
+                        except OSError as e:
+                            logger.error("Failed to remove %s : %s", data.file_path, e)
+                    
                 payload = {"userId": userId, "companyId": companyId, "events": events, "timeout": 60}
                 logger.info(f"events payload => {payload}")
                 if LOGGING_VERBOSE == 1:
@@ -1802,23 +1810,31 @@ class ScreenShotQueue(threading.Thread):
                                 logger.info("To logout automatically from syncing screenshot.")
                                 send_to_gui("fail")
 
-                            res = self.upload_screenshot(record.file_path, pre_signed_url)
-                            if res.get('status') == "SUCCESS":
-                                sync_result = self.server.sync_screenshot_to_ralvie(object_key, record)
-                                logger.info(f"result url => {sync_result}")
-                                if sync_result == "RCI0000":
-                                    logger.info(f"record.sync_status after => {record.sync_status}")
-                                    if record.sync_status == 1:
-                                        img_file_path = record.file_path   
-                                        os.remove(img_file_path)
+                         
+                            if not os.path.isfile(record.file_path):
+                                logger.error(
+                                    "Screenshot file does not exist. event_id=%s, file_path=%s",
+                                    record.id,
+                                    record.file_path
+                                )
+                            else:
+                                res = self.upload_screenshot(record.file_path, pre_signed_url)
+                                if res.get('status') == "SUCCESS":
+                                    sync_result = self.server.sync_screenshot_to_ralvie(object_key, record)
+                                    logger.info(f"result url => {sync_result}")
+                                    if sync_result == "RCI0000":
+                                        logger.info(f"record.sync_status after => {record.sync_status}")
+                                        if record.sync_status == 1:
+                                            img_file_path = record.file_path
+                                            os.remove(img_file_path)
 
-                                        # Delete the screenshot file
-                                        tmp_file_path, ext = os.path.splitext(img_file_path)
-                                        screenshot_file = f"{tmp_file_path}.png"
-                                        screenshot_file_ocr = f"{tmp_file_path}_ocr.png"
-                                        os.remove(screenshot_file)
-                                        os.remove(screenshot_file_ocr)
-                                        record.delete_instance()                                         
+                                            # Delete the screenshot file
+                                            tmp_file_path, ext = os.path.splitext(img_file_path)
+                                            screenshot_file = f"{tmp_file_path}.png"
+                                            screenshot_file_ocr = f"{tmp_file_path}_ocr.png"
+                                            os.remove(screenshot_file)
+                                            os.remove(screenshot_file_ocr)
+                                            record.delete_instance()
 
                     except Exception as e:
                         logger.error(f"Error during upload screenshot: {e}")
