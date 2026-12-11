@@ -85,9 +85,6 @@ class AWFlask(Flask):
         self.config["HOST"] = host
         self.config["PORT"] = None
 
-        with self.app_context():
-            _config_cors(list(cors_origins or []), testing)
-
         if storage_method is None:
             storage_method = sd_datastore.get_storage_methods()["memory"]
 
@@ -99,32 +96,6 @@ class AWFlask(Flask):
         self.register_blueprint(root)
         self.register_blueprint(rest.blueprint)
         self.register_blueprint(screen_shot.blueprint)
-
-
-def _config_cors(cors_origins: List[str], testing: bool) -> None:
-    if cors_origins:
-        logger.warning(
-            "Running with additional allowed CORS origins specified through config "
-            "or CLI argument (could be a security risk): %s",
-            cors_origins,
-        )
-
-    allowed_origins: list = list(cors_origins)
-
-    # Allow loopback origins on any dynamic ephemeral port (e.g., QWebEngineView / local UI)
-    allowed_origins.extend(
-        [
-            re.compile(r"^http://127\.0\.0\.1(:\d+)?$"),
-            re.compile(r"^http://localhost(:\d+)?$"),
-            "moz-extension://*",
-        ]
-    )
-
-    if testing:
-        allowed_origins.append("http://127.0.0.1:27180/*")
-
-    CORS(current_app, resources={r"/api/*": {"origins": allowed_origins}})
-
 
 # ------------------------------------------------------------------
 # Static Routes
