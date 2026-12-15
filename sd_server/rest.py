@@ -27,7 +27,6 @@ from sd_core.const import (
     SETTINGS_CACHE_KEY, 
     LOGGING_VERBOSE, 
     APPLICATION_CACHE_KEY,
-    CONFIG_SERVER,
 )
 from sd_core import schema, db_cache
 from sd_core.models import Event
@@ -45,13 +44,10 @@ from .auth_session import (
 from sd_server.const import PROTOCOL, REMOTE_HOST
 
 
-ALLOWED_CLIENT_PROCESSES = {"sd-main.exe", "sd-main", "python.exe"}
+ALLOWED_CLIENT_PROCESSES = {"sd-main.exe", "sd-main"}
+REMOTE_EXCHANGE_URL = f"{PROTOCOL}://{REMOTE_HOST}/api/v1/sundial/auth/validate-code"
+REDIRECT_DASHBOARD = f"{PROTOCOL}://{REMOTE_HOST}/app/dashboard"
 
-if CONFIG_SERVER == 1:
-    REMOTE_EXCHANGE_URL = f"{PROTOCOL}://{REMOTE_HOST}/api/v1/sundial/auth/validate-code"
-    # REMOTE_EXCHANGE_URL = f"http://182.66.219.114:9010/api/v1/sundial/auth/validate-code"
-else:
-    REMOTE_EXCHANGE_URL = "http://localhost:8080/auth/exchange/"
 
 def get_client_process(client_ip: str, client_port: int):
   """Find the process that owns the incoming local TCP connection."""
@@ -369,7 +365,7 @@ class AuthCallbackResource(Resource):
             "You can close this tab and return to the application.",
             200,
             success=True,
-            redirect_url="http://182.66.219.114:9012/app/dashboard",
+            redirect_url=REDIRECT_DASHBOARD,
         )
 
 
