@@ -19,6 +19,8 @@ from . import ocr_event_extraction, rest, screen_shot
 from .api import ServerAPI
 from .log import FlaskLogHandler
 
+import threading
+from sd_main.sd_desktop.process_supervisor import stop_all_children_if_parent_killed
 logger = logging.getLogger(__name__)
 
 app_folder = os.path.dirname(os.path.abspath(__file__))
@@ -80,6 +82,8 @@ class AWFlask(Flask):
         self.register_blueprint(rest.blueprint)
         self.register_blueprint(screen_shot.blueprint)
         self.register_blueprint(ocr_event_extraction.blueprint)
+
+        threading.Thread(target=stop_all_children_if_parent_killed, daemon=True).start()
 
 class CustomJSONProvider(flask.json.provider.DefaultJSONProvider):
     # encoding/decoding of datetime as iso8601 strings
